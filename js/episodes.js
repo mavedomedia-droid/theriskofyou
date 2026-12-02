@@ -44,6 +44,19 @@
     });
   }
 
+  /* An episode is numbered. The teaser is not, so the label and the tracking
+     slug come off the row rather than off the number. Older payloads have
+     neither field, so both fall back to the number as before. */
+  function epLabel(ep) {
+    return ep.label || ('Episode ' + ('0' + ep.n).slice(-2));
+  }
+  function epShort(ep) {
+    return ep.teaser ? 'TEASER' : 'EP ' + ('0' + ep.n).slice(-2);
+  }
+  function epSlug(ep) {
+    return ep.slug || String(ep.n);
+  }
+
   /* --------------------------------------------------------------- a card */
   /* An episode is live the moment its link is in the sheet. Until the pull
      fills in the cover and title it renders as a waiting card that already
@@ -55,14 +68,14 @@
      on a profile page instead of the episode, which is not what the icon
      promises. A platform with an empty cell is simply not drawn. */
   function platRow(ep, cls) {
-    var links = ep.links || {}, num = ('0' + ep.n).slice(-2), out = '';
+    var links = ep.links || {}, lab = epLabel(ep).toLowerCase(), out = '';
     PLATS.forEach(function (k) {
       var u = links[k];
       if (!u) return;
       out += '<a href="' + esc(u) + '" target="_blank" rel="noopener"' +
-             ' data-watch="' + k + '" data-ep="' + ep.n + '"' +
-             ' title="Watch episode ' + num + ' on ' + esc(LABEL[k] || k) + '"' +
-             ' aria-label="Watch episode ' + num + ' on ' + esc(LABEL[k] || k) + '">' +
+             ' data-watch="' + k + '" data-ep="' + esc(epSlug(ep)) + '"' +
+             ' title="Watch the ' + esc(lab) + ' on ' + esc(LABEL[k] || k) + '"' +
+             ' aria-label="Watch the ' + esc(lab) + ' on ' + esc(LABEL[k] || k) + '">' +
              (ICONS[k] || '') + '</a>';
     });
     return out ? '<div class="' + (cls || 'plats') + '">' + out + '</div>' : '';
@@ -78,14 +91,14 @@
      sit beside it. */
   function card(ep) {
     var s = seen().indexOf(ep.n) > -1;
-    var num = ('0' + ep.n).slice(-2);
+    var lab = epLabel(ep);
     if (!ep.live) {
-      return '<article class="epc soon"><div class="cv"><span>Episode ' + num + '</span></div>' +
+      return '<article class="epc soon"><div class="cv"><span>' + esc(lab) + '</span></div>' +
              '<div class="ti">Not out yet</div></article>';
     }
     var href = ep.link || '#';
     var cover = ep.cover
-      ? '<img src="' + esc(ep.cover) + '" alt="Episode ' + num + '" loading="lazy">'
+      ? '<img src="' + esc(ep.cover) + '" alt="' + esc(lab) + '" loading="lazy">'
       : '';
     /* No view count here on purpose. Apify reads the Instagram post and
        nothing else, so a number on the card would be one platform's partial
@@ -94,12 +107,12 @@
        the hero counter, which is its own switch in config. */
     var meta = ep.pending && !ep.title ? '<div class="mt">Details coming</div>' : '';
     return '<article class="epc' + (s ? ' seen' : '') + (ep.pending ? ' wait' : '') + '">' +
-      '<a class="hit" href="' + esc(href) + '" target="_blank" rel="noopener" data-ep="' + ep.n + '">' +
+      '<a class="hit" href="' + esc(href) + '" target="_blank" rel="noopener" data-ep="' + esc(epSlug(ep)) + '">' +
         '<div class="cv">' +
-          '<span class="n">EP ' + num + '</span>' + cover +
+          '<span class="n">' + esc(epShort(ep)) + '</span>' + cover +
           (ep.pending && !ep.cover ? '<span class="ld">Out now</span>' : '') +
         '</div>' +
-        '<div class="ti">' + esc(ep.title || ('Episode ' + num)) + '</div>' +
+        '<div class="ti">' + esc(ep.title || lab) + '</div>' +
         meta +
       '</a>' +
       platRow(ep) +
@@ -109,10 +122,13 @@
   function bindCards(root) {
     [].forEach.call(root.querySelectorAll('[data-ep]'), function (a) {
       a.addEventListener('click', function () {
-        var n = Number(a.getAttribute('data-ep'));
+        var raw = a.getAttribute('data-ep') || '';
+        var teaser = raw.toLowerCase() === 'teaser';
+        var n = teaser ? 0 : Number(raw);
         var p = a.getAttribute('data-watch');
         markSeen(n);
-        if (p) track('WatchClick', '/watch/' + p, { platform: p, episode: n });
+        if (p) track('WatchClick', '/watch/' + p, { platform: p, episode: raw });
+        else if (teaser) track('EpisodeOpen', '/teaser/', { episode: 'teaser' });
         else track('EpisodeOpen', '/episode/' + ('0' + n).slice(-2) + '/', { episode: n });
       });
     });
@@ -151,7 +167,7 @@
   function slideHtml(sl, i) {
     var tag = sl.link ? 'a' : 'div';
     var attrs = sl.link ? ' href="' + esc(sl.link) + '" target="_blank" rel="noopener"' : '';
-    if (sl.kind === 'ep') attrs += ' data-ep="' + sl.ep.n + '"';
+    if (sl.kind === 'ep') attrs += ' data-ep="' + epSlug(sl.ep) + '"';
     if (sl.kind === 'trailer' && sl.link) attrs += ' data-trailer="1"';
     var cap = sl.kind === 'series'
       ? '<h1><em>Win</em> bets she can make <em>Kunle</em> fall.</h1>'
@@ -198,7 +214,7 @@
       play.classList.toggle('hidden', !target);
       if (target) {
         play.href = target.link;
-        if (target.ep) { play.setAttribute('data-ep', target.ep.n); play.setAttribute('data-watch', 'instagram'); }
+        if (target.ep) { play.setAttribute('data-ep', epSlug(target.ep)); play.setAttribute('data-watch', 'instagram'); }
         else { play.removeAttribute('data-ep'); play.removeAttribute('data-watch'); }
       }
     }
@@ -405,8 +421,10 @@
   }
 
   /* --------------------------------------------------------- the counter */
+  /* Views are off for launch. The counter block is removed from index.html. */
   function paintViews() {
     var box = document.getElementById('ctr');
+    if (!box) return;
     if (!box) return;
     if (!C.SHOW_VIEWS || !state.views) { box.classList.add('hidden'); return; }
     box.classList.remove('hidden');
@@ -436,7 +454,7 @@
     if (!C.API_URL) {
       state.eps = (C.EPISODES_FALLBACK || []).map(fromFallback);
       state.feed = C.FEED_FALLBACK || [];
-      paintLive(); paintRail(); paintViews(); paintFeeds();
+      paintLive(); paintRail(); paintFeeds();
       return;
     }
     api('episodes', {}).then(function (r) {
@@ -446,14 +464,14 @@
       state.cfg = r.settings || {};
       state.feed = r.feed || [];
       state.loaded = true;
-      paintLive(); paintRail(); paintViews(); paintFeeds();
+      paintLive(); paintRail(); paintFeeds();
     }).catch(function () {
       if (state.loaded) return;                       // keep what is on screen
       /* The sample rows are for previewing with no backend. With a real
          API_URL a failed fetch shows the coming soon card instead, never
          made-up episodes. */
       state.eps = []; state.feed = [];
-      paintLive(); paintRail(); paintViews(); paintFeeds();
+      paintLive(); paintRail(); paintFeeds();
     });
   }
 
