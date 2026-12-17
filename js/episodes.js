@@ -51,7 +51,10 @@
     return ep.label || ('Episode ' + ('0' + ep.n).slice(-2));
   }
   function epShort(ep) {
-    return ep.teaser ? 'TEASER' : 'EP ' + ('0' + ep.n).slice(-2);
+    /* A named row (teaser, trailer) wears its own name on the badge. The
+       label comes off the sheet, so a new named row needs no change here. */
+    if (ep.teaser) return String(ep.label || 'Teaser').toUpperCase();
+    return 'EP ' + ('0' + ep.n).slice(-2);
   }
   function epSlug(ep) {
     return ep.slug || String(ep.n);
@@ -119,17 +122,104 @@
     '</article>';
   }
 
+  /* ------------------------------------------------------------ the panel
+     Tapping a card opens this rather than throwing the visitor straight out
+     to Instagram. The cover, the title and the words all come off the same
+     row the card came from, so there is nothing extra to fill in.
+
+     The link underneath is left intact. If the panel cannot be built for any
+     reason the click falls through and still reaches the post, which is the
+     behaviour this replaced. */
+  var panel = null;
+
+  function epBySlug(slug) {
+    var hit = null;
+    (state.eps || []).forEach(function (e) { if (epSlug(e) === slug) hit = e; });
+    return hit;
+  }
+
+  function closeEp() {
+    if (!panel) return;
+    panel.classList.remove('on');
+    document.body.classList.remove('epm-open');
+  }
+
+  function openEp(ep) {
+    try {
+      if (!panel) {
+        panel = document.createElement('div');
+        panel.className = 'epm';
+        document.body.appendChild(panel);
+        panel.addEventListener('click', function (e) {
+          if (e.target === panel || e.target.className === 'epm-x') closeEp();
+        });
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape') closeEp();
+        });
+      }
+      var lab = epLabel(ep), links = ep.links || {}, alt = '', primary = links.instagram || ep.link || '';
+      ['tiktok', 'youtube', 'snapchat'].forEach(function (k) {
+        if (links[k]) {
+          alt += '<a href="' + esc(links[k]) + '" target="_blank" rel="noopener"' +
+                 ' data-watch="' + k + '" data-ep="' + esc(epSlug(ep)) + '">' +
+                 esc(LABEL[k] || k) + '</a>';
+        }
+      });
+      panel.innerHTML =
+        '<div class="epm-box" role="dialog" aria-modal="true" aria-label="' + esc(lab) + '">' +
+          '<div class="epm-cv">' +
+            (ep.cover ? '<img src="' + esc(ep.cover) + '" alt="' + esc(lab) + '">' : '') +
+            '<span class="n">' + esc(epShort(ep)) + '</span>' +
+            '<button class="epm-x" type="button" aria-label="Close">&times;</button>' +
+          '</div>' +
+          '<div class="epm-tx">' +
+            '<h3>' + esc(ep.title || lab) + '</h3>' +
+            (ep.blurb ? '<p>' + esc(ep.blurb) + '</p>' : '') +
+            (primary
+              ? '<a class="epm-go" href="' + esc(primary) + '" target="_blank" rel="noopener"' +
+                ' data-watch="instagram" data-ep="' + esc(epSlug(ep)) + '">Watch on Instagram</a>'
+              : '') +
+            (alt ? '<div class="epm-alt">' + alt + '</div>' : '') +
+          '</div>' +
+        '</div>';
+      bindWatch(panel);
+      panel.classList.add('on');
+      document.body.classList.add('epm-open');
+      return true;
+    } catch (err) { return false; }
+  }
+
+  /* The watch links inside the panel, and nothing else. Separated from
+     bindCards so the panel's own markup does not get a second card handler. */
+  function bindWatch(root) {
+    [].forEach.call(root.querySelectorAll('[data-watch]'), function (a) {
+      a.addEventListener('click', function () {
+        var raw = a.getAttribute('data-ep') || '';
+        var p = a.getAttribute('data-watch');
+        markSeen(raw.toLowerCase() === 'teaser' ? 0 : Number(raw));
+        track('WatchClick', '/watch/' + p, { platform: p, episode: raw });
+      });
+    });
+  }
+
   function bindCards(root) {
     [].forEach.call(root.querySelectorAll('[data-ep]'), function (a) {
-      a.addEventListener('click', function () {
+      a.addEventListener('click', function (e) {
         var raw = a.getAttribute('data-ep') || '';
         var teaser = raw.toLowerCase() === 'teaser';
         var n = teaser ? 0 : Number(raw);
         var p = a.getAttribute('data-watch');
         markSeen(n);
-        if (p) track('WatchClick', '/watch/' + p, { platform: p, episode: raw });
-        else if (teaser) track('EpisodeOpen', '/teaser/', { episode: 'teaser' });
+        if (p) { track('WatchClick', '/watch/' + p, { platform: p, episode: raw }); return; }
+
+        if (teaser) track('EpisodeOpen', '/teaser/', { episode: 'teaser' });
         else track('EpisodeOpen', '/episode/' + ('0' + n).slice(-2) + '/', { episode: n });
+
+        /* Modifier clicks are someone deliberately opening a new tab, so they
+           are left alone. */
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+        var ep = epBySlug(raw);
+        if (ep && openEp(ep)) e.preventDefault();
       });
     });
     if (window.TROY_SLOTS) window.TROY_SLOTS(root);
