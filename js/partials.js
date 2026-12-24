@@ -154,7 +154,7 @@
   var foot = document.getElementById('foot');
   if (foot) {
     var soc = '';
-    ['instagram', 'tiktok', 'x'].forEach(function (k) {
+    ['instagram', 'tiktok', 'youtube', 'x'].forEach(function (k) {
       var u = (C.SOCIAL || {})[k];
       if (u) soc += '<a href="' + u + '" target="_blank" rel="noopener" aria-label="' + k + '">' + ICONS[k] + '</a>';
     });
