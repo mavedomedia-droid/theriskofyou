@@ -14,9 +14,11 @@ window.TROY_CONFIG = {
   /* ---- where to watch. Empty hides that button everywhere on the site ----
      These are the channel pages. Per episode links come from the Sheet. */
   WATCH: {
-    tiktok:    '',   // https://www.tiktok.com/@...
+    tiktok:    'https://www.tiktok.com/@boxoniamini',
     instagram: '',   // https://www.instagram.com/...
-    youtube:   '',   // https://www.youtube.com/@...
+    /* The Shorts tab, not the channel home, because that is where the
+       episodes sit. Drop "/shorts" for the channel page. */
+    youtube:   'https://www.youtube.com/@BoxoniaMini/shorts',
     snapchat:  ''    // https://www.snapchat.com/add/...
   },
 
@@ -78,7 +80,16 @@ window.TROY_CONFIG = {
   PIXEL_FROM_PAGE: false,     // false = GTM fires the Meta events off the dataLayer
 
   /* ---- social, shown in the footer. Empty hides that icon ---- */
-  SOCIAL: { instagram: '', tiktok: '', x: '' },
+  /* The brand accounts, for the footer follow row. Instagram is the
+     Boxonia Blueprint company account, deliberately a different handle
+     from the BoxoniaMini channels below: those are where the episodes are
+     posted, this is the company. */
+  SOCIAL: {
+    instagram: 'https://www.instagram.com/boxoniablueprint/',
+    tiktok:    'https://www.tiktok.com/@boxoniamini',
+    youtube:   'https://www.youtube.com/@BoxoniaMini',
+    x:         ''
+  },
 
   /* ---- internal ---- */
   POLL_MS: 60000,             // how often the episode rail refreshes
