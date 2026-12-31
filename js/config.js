@@ -75,6 +75,24 @@ window.TROY_CONFIG = {
   SHOW_PARTNERS: false,
   PARTNER_EMAIL: '',          // who sponsorship enquiries go to
 
+  /* ---- the signup popup and the community ----
+     SIGNUP_COPY picks which words the popup uses: 'win', 'inside' or
+     'plain'. Anything else falls back to 'win'.
+
+     COMMUNITY_URL is the invite link people are offered right after they
+     subscribe, and it is the switch for the whole community step. LEAVE IT
+     EMPTY until the link is real: the step only appears when there is
+     somewhere to send people, because a button that looks finished and goes
+     nowhere is worse than no button at all. Paste the invite in and it
+     appears, with nothing else to change.
+
+     The emails read their own copy of this from Apps Script Script
+     Properties, so when the link is ready it goes in two places: here for
+     the site, and COMMUNITY_URL in Script Properties for the emails. */
+  SIGNUP_COPY:    'win',
+  COMMUNITY_URL:  '',         // <-- paste the WhatsApp invite here
+  COMMUNITY_NAME: 'WhatsApp community',
+
   /* ---- tracking ---- */
   GTM_ID: 'GTM-T2Z4FGHF',     // The Risk of You container. Empty = none loads
   PIXEL_FROM_PAGE: false,     // false = GTM fires the Meta events off the dataLayer
